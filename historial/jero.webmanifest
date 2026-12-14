@@ -1,0 +1,1 @@
+{"name": "Historial IGR · Jero", "short_name": "IGR Jero", "start_url": "jero.html", "scope": "./", "display": "standalone", "background_color": "#272a4c", "theme_color": "#272a4c", "lang": "es", "icons": [{"src": "iconos/jero-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "iconos/jero-512.png", "sizes": "512x512", "type": "image/png"}]}

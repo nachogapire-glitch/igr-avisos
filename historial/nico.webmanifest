@@ -1,0 +1,1 @@
+{"name": "Historial IGR · Nico", "short_name": "IGR Nico", "start_url": "nico.html", "scope": "./", "display": "standalone", "background_color": "#272a4c", "theme_color": "#272a4c", "lang": "es", "icons": [{"src": "iconos/nico-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "iconos/nico-512.png", "sizes": "512x512", "type": "image/png"}]}

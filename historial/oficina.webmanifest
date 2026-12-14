@@ -1,0 +1,1 @@
+{"name": "Historial IGR · Oficina", "short_name": "IGR Oficina", "start_url": "oficina.html", "scope": "./", "display": "standalone", "background_color": "#272a4c", "theme_color": "#272a4c", "lang": "es", "icons": [{"src": "iconos/oficina-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "iconos/oficina-512.png", "sizes": "512x512", "type": "image/png"}]}

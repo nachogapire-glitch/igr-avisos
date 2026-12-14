@@ -181,32 +181,41 @@ const abierto=c=>c.h.some(h=>h[1]==="P");
 const ult=c=>[c.h[0]&&c.h[0][2]||"",c.maq[0]&&c.maq[0][0]||""].sort().pop();
 
 const GH=/github\.io$/.test(location.hostname);
-const SAL=new TextEncoder().encode("IGR-historial-v1");
+const PERFIL="";
+const PERF={jero:"Jero",jordi:"Jordi",manu:"Manu",nico:"Nico",jorge:"Jorge",kike:"Kike",robert:"Robert",adrian:"Adrián",mariano:"Mariano",oficina:""};
+const TECFIJO=PERF[PERFIL]||"";
 const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-async function claveDe(pw){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:SAL,iterations:200000,hash:"SHA-256"},k,256));}
+async function claveDe(pw,salt){const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);return new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:200000,hash:"SHA-256"},k,256));}
+async function aes(raw,b){const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);return new Uint8Array(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12)));}
 async function abrir(url,raw){
   const r=await fetch(url,{cache:"no-cache"});if(!r.ok)throw new Error("red");
-  const b=new Uint8Array(await r.arrayBuffer());
-  const key=await crypto.subtle.importKey("raw",raw,"AES-GCM",false,["decrypt"]);
-  const pl=await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12));
+  const pl=await aes(raw,new Uint8Array(await r.arrayBuffer()));
   const st=new Blob([pl]).stream().pipeThrough(new DecompressionStream("gzip"));
   return JSON.parse(await new Response(st).text());
 }
+async function jget(url){const r=await fetch(url,{cache:"no-cache"});if(!r.ok)throw new Error("red");return r.json();}
+const LS="igrh_"+(PERFIL||"x");
 function pedirClave(msg){
   document.body.classList.add("home");
-  app.innerHTML=`<form class="login" id="lg"><h2>Historial y avisos del día <b>IGR</b></h2><p>Escribe la contraseña de IGR. Solo se pide la primera vez.</p>
+  app.innerHTML=`<form class="login" id="lg"><h2>Historial y avisos del día <b>IGR</b></h2><p>${TECFIJO?esc(TECFIJO)+", escribe":"Escribe"} tu contraseña. Solo se pide la primera vez.</p>
   <input id="pw" type="password" autocomplete="current-password" placeholder="Contraseña" aria-label="Contraseña"><button class="btn" type="submit">Entrar</button><p class="msg" id="lm">${msg||""}</p></form>`;
   document.getElementById("pw").focus();
-  document.getElementById("lg").onsubmit=async e=>{e.preventDefault();const pw=document.getElementById("pw").value;if(!pw)return;document.getElementById("lm").textContent="Comprobando…";
-    const raw=await claveDe(pw);try{localStorage.setItem("igrh_k",b64(raw));}catch(x){}cargar(raw);};
+  document.getElementById("lg").onsubmit=async e=>{e.preventDefault();const pw=document.getElementById("pw").value.trim().toLowerCase();if(!pw)return;document.getElementById("lm").textContent="Comprobando…";
+    try{const cl=await jget("claves/"+PERFIL+".json");const raw=await claveDe(pw,unb64(cl.s));try{localStorage.setItem(LS,b64(raw));}catch(x){}cargar(raw);}catch(x){document.getElementById("lm").textContent="Sin conexión. Inténtalo de nuevo.";}};
 }
 async function cargar(raw){
   app.innerHTML='<div id="load">Cargando clientes…</div>';
   try{
     if(GH){
-      if(!raw){let t=null;try{t=localStorage.getItem("igrh_k");}catch(x){}if(!t)return pedirClave();raw=unb64(t);}
-      try{C=await abrir("datos.enc",raw);}catch(e){if(e.message==="red")throw e;try{localStorage.removeItem("igrh_k");}catch(x){}return pedirClave("Contraseña incorrecta.");}
-      try{AG=await abrir("agenda.enc",raw);}catch(e){AG=null;}
+      if(!PERFIL){app.innerHTML='<p class="empty">Esta dirección ya no se usa: abre la app con el enlace de tu nombre.</p>';return;}
+      if(!raw){let t=null;try{t=localStorage.getItem(LS);}catch(x){}if(!t)return pedirClave();raw=unb64(t);}
+      const cl=await jget("claves/"+PERFIL+".json");
+      let pk;try{pk=await aes(raw,new Uint8Array([...unb64(cl.iv),...unb64(cl.p)]));}catch(e){try{localStorage.removeItem(LS);}catch(x){}return pedirClave("Contraseña incorrecta.");}
+      const rsa=await crypto.subtle.importKey("pkcs8",pk,{name:"RSA-OAEP",hash:"SHA-256"},false,["decrypt"]);
+      const L=(await jget("llaves.json"))[PERFIL];
+      const un=async t=>new Uint8Array(await crypto.subtle.decrypt({name:"RSA-OAEP"},rsa,unb64(t)));
+      C=await abrir("datos.enc",await un(L.d));
+      try{AG=await abrir("agenda_"+PERFIL+".enc",await un(L.a));}catch(e){AG=null;}
     }else{
       const r=await fetch("datos.json",{cache:"no-cache"});if(!r.ok)throw 0;
       const total=+r.headers.get("Content-Length")||0;const rd=r.body.getReader();const parts=[];let got=0;
@@ -230,7 +239,7 @@ function list(f){
   const r=!f?V:V.filter(c=>c.n.toLowerCase().includes(f)||c.rs.toLowerCase().includes(f)||c.id===f||c.h.some(h=>h[0].toLowerCase()===f||h[6].some(p=>(p[3]||"").toLowerCase()===f)));
   const s=r.slice(0,shown);
   document.body.classList.remove("home");
-  app.innerHTML=(TEC?`<div class="tech"><button class="back" id="tb">‹ Técnicos</button><span>${esc(TEC==="Todos"?"Oficina · todos":TEC)}</span></div>`:"")+(f?"":hoy())+`<p class="sub" style="margin:0 0 10px">${f?r.length+" de "+V.length+" clientes":V.length+" clientes con movimiento en 2025 y 2026, del más reciente al más antiguo"}</p>`+
+  app.innerHTML=(TEC?`<div class="tech">${TECFIJO?"<span></span>":`<button class="back" id="tb">‹ Técnicos</button>`}<span>${esc(TEC==="Todos"?"Oficina · todos":TEC)}</span></div>`:"")+(f?"":hoy())+`<p class="sub" style="margin:0 0 10px">${f?r.length+" de "+V.length+" clientes":V.length+" clientes con movimiento en 2025 y 2026, del más reciente al más antiguo"}</p>`+
    (s.length?s.map(c=>`<button class="cl" data-id="${esc(c.id)}"><b>${esc(c.n)}${abierto(c)?'<span class="hoy">Aviso abierto</span>':''}</b><span>${esc(c.rs||"Sin ficha en BC")} · ${c.h.length} avisos${c.maq.length?" · "+c.maq.length+" ventas":""}</span></button>`).join(""):'<p class="empty">No hay ningún cliente con eso.</p>')+
    (r.length>shown?`<button class="more" id="more">Ver más (${r.length-shown} más)</button>`:"");
   const m=document.getElementById("more");if(m)m.onclick=()=>{shown+=60;list(q.value);};
@@ -362,6 +371,7 @@ async function add(id){
 }
 
 function route(){if(!C.length)return;const id=location.hash.slice(1);
+  if(TECFIJO&&(!id||id.startsWith("t-"))){TEC=TECFIJO;return list(q.value);}
   if(!id)return home();
   if(id.startsWith("t-")){const ns=[...(AG&&AG.dias?AG.dias[0].tec.map(x=>x.n):["Jero","Jordi","Manu","Nico","Jorge","Kike","Robert","Adrián","Mariano"]),"Todos"];const n=ns.find(x=>SL(x)===id);if(!n)return home();TEC=n;return list(q.value);}
   document.body.classList.remove("home");ficha(id);}
