@@ -1,11 +1,7 @@
-/* IGR Reparto de avisos - pantalla ligera que se abre encima de Tercap (igr.tercap.net) con la sesion del usuario. v1 18/12/2026 */
+/* IGR Reparto de avisos - pantalla ligera que se abre encima de Tercap (igr.tercap.net) con la sesion del usuario. v2 18/12/2026 */
 (function(){
-  if(location.host!=='igr.tercap.net'){
-    var d=document.createElement('div');
-    d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483000;background:#0c2340;color:#fff;padding:18px;font:16px -apple-system,sans-serif';
-    d.innerHTML='IGR Reparto: abre primero <a style="color:#f2b705" href="https://igr.tercap.net/calendar/">igr.tercap.net</a>, entra con tu usuario y vuelve a tocar el marcador.';
-    document.body.appendChild(d); return;
-  }
+  /* Dentro de Tercap usa rutas relativas; como app propia (GitHub Pages) llama a Tercap con la sesion del navegador. */
+  const BASE=location.host==='igr.tercap.net'?'':'https://igr.tercap.net';
   var vp=document.querySelector('meta[name=viewport]'); if(!vp){vp=document.createElement('meta');vp.name='viewport';document.head.appendChild(vp)}
   vp.content='width=device-width, initial-scale=1, viewport-fit=cover';
 
@@ -36,8 +32,10 @@
   };
 
   async function api(u,o){
-    const r=await fetch(u,Object.assign({credentials:'include'},o||{}));
-    if(r.status===401||r.status===403||(r.redirected&&/login/.test(r.url))) throw new Error('Sesión de Tercap caducada: vuelve a entrar en Tercap.');
+    let r;
+    try{ r=await fetch(BASE+u,Object.assign({credentials:'include'},o||{})); }
+    catch(e){ throw new Error('NOSESION'); }
+    if(r.status===401||r.status===403||(r.redirected&&/login/.test(r.url))) throw new Error('NOSESION');
     if(!r.ok) throw new Error('Tercap respondió '+r.status);
     return r.json();
   }
@@ -95,9 +93,11 @@
     let h=`<style>${css}</style><div class="w"><div class="h"><div class="lg"><span>I<b>G</b>R</span><span style="font-weight:600;font-size:15px">Reparto de avisos</span><small id="x">Cerrar ✕</small></div>
     <div class="nav"><button id="pv">‹</button><div class="d">${esc(fdia(S.day))}</div><button id="hoy">Hoy</button><button id="nx">›</button><button id="rf">↻</button></div>
     <div class="tabs"><button id="t1" class="${S.tab==='tec'?'on':''}">Técnicos</button><button id="t2" class="${S.tab==='pen'?'on':''}">Pendientes (${S.pend.length})</button></div></div>`;
-    if(S.err) h+=`<div class="msg err">${esc(S.err)}</div>`;
+    if(S.err==='NOSESION') h+=`<div class="c" style="padding:16px"><div style="font-weight:800;font-size:17px;margin-bottom:6px">Entra en Tercap</div><div style="font-size:14px;line-height:1.45">No hay sesión de Tercap abierta en este navegador (o ha caducado).<br><b>1.</b> Pulsa el botón y entra con tu usuario.<br><b>2.</b> Vuelve a esta pantalla y pulsa «Ya he entrado».</div><a href="https://igr.tercap.net/login" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:12px;background:${GOLD};color:${NAVY};font-weight:800;border-radius:12px;padding:14px;text-decoration:none">Abrir Tercap</a><button id="rl" style="width:100%;margin-top:8px;padding:13px;font-weight:700">Ya he entrado</button><div class="m" style="margin-top:10px;font-size:12px;line-height:1.4">Si ya has entrado y sigue saliendo esto en el iPhone: Ajustes → Apps → Safari → desactiva «Impedir seguimiento entre sitios» y vuelve a probar.</div></div>`;
+    else if(S.err) h+=`<div class="msg err">${esc(S.err)}</div>`;
     if(S.msg) h+=`<div class="msg">${esc(S.msg)}</div>`;
     if(S.loading) h+=`<div class="em">Cargando…</div>`;
+    else if(S.err==='NOSESION'){}
     else if(S.tab==='tec'){
       for(const [id,nm] of TECH){
         const l=S.ots.filter(o=>o.responsable_id==id), done=l.filter(est).length;
@@ -133,7 +133,8 @@
 
     const $=id=>root.querySelector('#'+id);
     const mv=n=>{const d=new Date(S.day);d.setDate(d.getDate()+n);S.day=d;S.msg='';load()};
-    $('x').onclick=()=>root.remove();
+    if(BASE) $('x').style.display='none'; else $('x').onclick=()=>root.remove();
+    const rl=$('rl'); if(rl) rl.onclick=load;
     $('pv').onclick=()=>mv(-1); $('nx').onclick=()=>mv(1);
     $('hoy').onclick=()=>{S.day=new Date();S.msg='';load()};
     $('rf').onclick=load;
@@ -163,7 +164,7 @@
           S.day=dOf(S.fd); S.tab='tec'; S.open[S.r]=true; S.sel=null;
         }catch(e){
           if(patched){ try{ await api('/api/v1/tarea/'+t.id+'/',{method:'PATCH',headers:H,body:JSON.stringify({estado:'P'})}) }catch(_){} }
-          S.err='No se guardó '+t.id+': '+e.message; S.sel=null;
+          S.err=e.message==='NOSESION'?'NOSESION':'No se guardó '+t.id+': '+e.message; S.sel=null;
         }
         S.busy=false; S.conf=false; load();
       };
