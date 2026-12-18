@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IGR Reparto - instalar</title>
+<style>
+body{margin:0;background:#0c2340;color:#eaf0f7;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;line-height:1.45}
+.w{max-width:520px;margin:0 auto;padding:22px 18px 60px}
+h1{font-size:24px;margin:0 0 4px;letter-spacing:.5px}h1 b{color:#f2b705}
+.sub{color:#9fb3cc;margin-bottom:18px}
+.c{background:#16335a;border-radius:14px;padding:14px 16px;margin:12px 0}
+.n{display:inline-block;background:#f2b705;color:#0c2340;font-weight:800;border-radius:20px;width:26px;height:26px;text-align:center;line-height:26px;margin-right:8px}
+button,a.b{display:block;width:100%;box-sizing:border-box;text-align:center;font:inherit;font-weight:800;font-size:16px;border:0;border-radius:12px;padding:14px;margin-top:10px;background:#f2b705;color:#0c2340;text-decoration:none}
+textarea{width:100%;box-sizing:border-box;height:84px;margin-top:10px;border-radius:10px;border:1px solid #2b4a75;background:#0a1c33;color:#9fb3cc;font-size:12px;padding:8px}
+.ok{color:#b8f5d0;margin-top:8px;min-height:20px}
+small{color:#9fb3cc}
+</style></head><body><div class="w">
+<h1>I<b>G</b>R Reparto</h1><div class="sub">Instalación en el iPhone (Safari). Se hace una sola vez.</div>
+
+<div class="c"><span class="n">1</span><b>Copia el código</b>
+<button id="cp">Copiar código</button><div class="ok" id="ok"></div>
+<textarea id="code" readonly></textarea>
+<small>Si el botón no copia, mantén pulsado dentro del cuadro, «Seleccionar todo» y «Copiar».</small></div>
+
+<div class="c"><span class="n">2</span><b>Guarda esta página como marcador</b><br>
+Pulsa el botón Compartir de Safari → «Añadir marcador». Ponle de nombre <b>IGR Reparto</b> y guarda.</div>
+
+<div class="c"><span class="n">3</span><b>Cambia la dirección del marcador</b><br>
+Abre Marcadores (icono del libro) → «Editar» → toca <b>IGR Reparto</b>. Borra la dirección que aparece, pega el código copiado y pulsa «OK».</div>
+
+<div class="c"><span class="n">4</span><b>Para usarla</b><br>
+Abre Tercap, entra con tu usuario y, ya dentro, abre Marcadores y toca <b>IGR Reparto</b>.
+<a class="b" href="https://igr.tercap.net/calendar/">Abrir Tercap</a>
+<small>Cuando Tercap cierre la sesión, vuelve a entrar y toca otra vez el marcador.</small></div>
+</div>
+<script>
+var code="javascript:(function(){var s=document.createElement('script');s.src='https://nachogapire-glitch.github.io/igr-avisos/reparto/app.js?'+Date.now();document.body.appendChild(s)})();";
+var ta=document.getElementById('code'); ta.value=code;
+document.getElementById('cp').onclick=function(){
+  var ok=document.getElementById('ok');
+  function done(){ok.textContent='Copiado. Sigue con el paso 2.'}
+  function manual(){ta.focus();ta.select();try{document.execCommand('copy');done()}catch(e){ok.textContent='Copia a mano desde el cuadro.'}}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(code).then(done,manual)}else{manual()}
+};
+</script>
+</body></html>
