@@ -1,4 +1,4 @@
-/* IGR Reparto de avisos - pantalla ligera que se abre encima de Tercap (igr.tercap.net) con la sesion del usuario. v2 18/12/2026 */
+/* IGR Reparto de avisos - pantalla ligera que se abre encima de Tercap (igr.tercap.net) con la sesion del usuario. v3 20/12/2026 */
 (function(){
   /* Dentro de Tercap usa rutas relativas; como app propia (GitHub Pages) llama a Tercap con la sesion del navegador. */
   const BASE=location.host==='igr.tercap.net'?'':'https://igr.tercap.net';
@@ -104,7 +104,7 @@
         h+=`<div class="c"><div class="ch" data-t="${id}">${nm}<span class="n">${done?done+' de ':''}${l.length}</span></div>`;
         if(S.open[id]){
           if(!l.length) h+=`<div class="it m">Sin avisos este día</div>`;
-          for(const o of l) h+=`<div class="it" style="${sty(o)}">${bdg(o)}<div class="t">${hm(o.fecha_inicio)}–${hm(o.fecha_fin)} · ${esc(o.numero_orden)}</div><div class="cl">${esc(o.cliente&&o.cliente.nombre_comercial||'')}</div>${tipoTag(o)}<div>${esc(o.asunto||'')}</div><div class="m">${esc(o.poblacion||'')}</div></div>`;
+          for(const o of l) h+=`<div class="it" ${est(o)?'':`data-o="${esc(o.id)}"`} style="${sty(o)}${est(o)?'':';cursor:pointer'}">${bdg(o)}${est(o)?'':`<span style="float:right;color:${MUT};font-size:12px">Cambiar ›</span>`}<div class="t">${hm(o.fecha_inicio)}–${hm(o.fecha_fin)} · ${esc(o.numero_orden)}</div><div class="cl">${esc(o.cliente&&o.cliente.nombre_comercial||'')}</div>${tipoTag(o)}<div>${esc(o.asunto||'')}</div><div class="m">${esc(o.poblacion||'')}</div></div>`;
         }
         h+=`</div>`;
       }
@@ -123,10 +123,10 @@
     }
     if(S.sel){
       const t=S.sel, so=dayOts(S.fd), cnt=id=>so?so.filter(o=>o.responsable_id==id).length:'…';
-      h+=`<div class="sh"><div style="display:flex"><b style="color:${GOLD}">${esc(t.id)}</b><span id="cs" style="margin-left:auto;color:${MUT};cursor:pointer;padding:0 0 8px 14px">Cancelar ✕</span></div><div class="cl" style="margin-top:2px">${esc(t.cliente_nombre_comercial||'')}</div><div style="font-size:14px">${esc(t.asunto||'')}</div>
+      h+=`<div class="sh"><div style="display:flex"><b style="color:${GOLD}">${esc(t.id)}${t.ot?' · cambiar técnico, día u hora':''}</b><span id="cs" style="margin-left:auto;color:${MUT};cursor:pointer;padding:0 0 8px 14px">Cancelar ✕</span></div><div class="cl" style="margin-top:2px">${esc(t.cliente_nombre_comercial||'')}</div><div style="font-size:14px">${esc(t.asunto||'')}</div>
       <label>Técnico (avisos que ya tiene el ${esc(fdia(dOf(S.fd)))})</label><div class="chips">${TECH.map(([id,nm])=>`<button data-r="${id}" class="${S.r==id?'on':''}">${nm} · ${cnt(id)}</button>`).join('')}</div>
       ${techList(so)}<div class="row"><div><label>Día</label><input id="fd" type="date" value="${S.fd}"></div><div><label>Hora</label><input id="fh" type="time" step="900" value="${S.fh}"></div><div style="flex:.7"><label>Minutos</label><input id="fm" type="number" inputmode="numeric" step="15" min="15" value="${S.fm}"></div></div>
-      <button class="go" id="go" ${S.r&&!S.busy?'':'disabled'}>${S.busy?'Guardando en Tercap…':S.conf?'Confirmar: '+tname(S.r)+' · '+S.fd.split('-').reverse().join('/')+' '+S.fh:'Asignar'}</button></div>`;
+      <button class="go" id="go" ${S.r&&!S.busy?'':'disabled'}>${S.busy?'Guardando en Tercap…':S.conf?'Confirmar: '+tname(S.r)+' · '+S.fd.split('-').reverse().join('/')+' '+S.fh:(t.ot?'Guardar cambio':'Asignar')}</button></div>`;
     }
     h+=`</div>`;
     root.innerHTML=h; root.scrollTop=keepScroll;
@@ -142,6 +142,7 @@
     root.querySelectorAll('[data-tp]').forEach(e=>e.onclick=()=>{S.tipo=e.dataset.tp;draw()});
     root.querySelectorAll('[data-t]').forEach(e=>e.onclick=()=>{S.open[e.dataset.t]=!S.open[e.dataset.t];draw()});
     root.querySelectorAll('[data-p]').forEach(e=>e.onclick=()=>{S.sel=S.pend.find(t=>t.id===e.dataset.p);S.r=null;S.conf=false;S.fd=iso(S.day);S.fh='09:00';S.fm=60;S.msg='';S.err='';draw()});
+    root.querySelectorAll('[data-o]').forEach(e=>e.onclick=()=>{const o=S.ots.find(x=>String(x.id)===e.dataset.o); if(!o) return; const a=new Date(o.fecha_inicio), b=new Date(o.fecha_fin); S.sel={ot:o,id:o.numero_orden,cliente_nombre_comercial:o.cliente&&o.cliente.nombre_comercial,asunto:o.asunto}; S.r=+o.responsable_id; S.conf=false; S.fd=String(o.fecha_inicio).slice(0,10); S.fh=hm(o.fecha_inicio); S.fm=Math.max(15,Math.round((b-a)/6e4)||60); S.msg=''; S.err=''; draw()});
     const q=$('q'); if(q) q.oninput=()=>{S.q=q.value;const p=q.selectionStart;draw();const n=root.querySelector('#q');n.focus();try{n.setSelectionRange(p,p)}catch(_){}};
     if(S.sel){
       $('cs').onclick=()=>{S.sel=null;draw()};
@@ -157,6 +158,14 @@
         const f=d=>iso(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00.000';
         const H={'Content-Type':'application/json','Accept':'application/json'};
         let patched=false;
+        if(t.ot){
+          try{
+            await api('/api/v1/ordentrabajo/'+t.ot.id+'/',{method:'PATCH',headers:H,body:JSON.stringify({fecha_inicio:f(st),fecha_fin:f(en),asunto:t.ot.asunto||' ',responsable_id:String(S.r),urgente:!!t.ot.urgente,observaciones:t.ot.observaciones||'',cliente_id:t.ot.cliente_id,tarea_id:t.ot.tarea_id||t.id})});
+            S.msg=t.id+' cambiado a '+tname(S.r)+' · '+S.fd.split('-').reverse().join('/')+' '+S.fh;
+            S.day=dOf(S.fd); S.tab='tec'; S.open[S.r]=true; S.sel=null;
+          }catch(e){ S.err=e.message==='NOSESION'?'NOSESION':'No se guardó el cambio de '+t.id+': '+e.message; S.sel=null; }
+          S.busy=false; S.conf=false; load(); return;
+        }
         try{
           await api('/api/v1/tarea/'+t.id+'/',{method:'PATCH',headers:H,body:JSON.stringify({estado:'I'})}); patched=true;
           await api('/api/v1/ordentrabajo/',{method:'POST',headers:H,body:JSON.stringify({fecha_inicio:f(st),fecha_fin:f(en),asunto:t.asunto||' ',responsable_id:S.r,urgente:false,observaciones:'',cliente_id:t.cliente_id,direccion_id:t.direccion_id,tipo_id:'1',tarea_id:t.id,numero_orden:t.id,creador_id:1})});
