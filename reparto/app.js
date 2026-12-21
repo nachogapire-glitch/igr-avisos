@@ -1,4 +1,4 @@
-/* IGR Reparto de avisos - pantalla ligera que se abre encima de Tercap (igr.tercap.net) con la sesion del usuario. v4 21/12/2026 */
+/* IGR Reparto de avisos - pantalla ligera que se abre encima de Tercap (igr.tercap.net) con la sesion del usuario. v5 21/12/2026 */
 (function(){
   /* Dentro de Tercap usa rutas relativas; como app propia (GitHub Pages) llama a Tercap con la sesion del navegador. */
   const BASE=location.host==='igr.tercap.net'?'':'https://igr.tercap.net';
@@ -17,7 +17,9 @@
   const tname=id=>(TECH.find(x=>x[0]==id)||[])[1]||'';
   const arr=j=>Array.isArray(j)?j:(j.results||j.objects||[]);
   const byStart=(a,b)=>a.fecha_inicio<b.fecha_inicio?-1:1;
-  const est=o=>EST[o.estado]||null;
+  /* Tercap pinta cada cita segun color_estado: una letra (F hecho, V validado, R) o el id del tipo (Aceptado, Pieza recibida...). */
+  const est=o=>EST[o.estado]||EST[o.color_estado]||null;
+  const tipoDe=o=>(S.tipos&&S.tipos[o.color_estado])||null;
   const bdg=o=>{const e=est(o);return e?`<span style="float:right;background:${e[1]};color:#04121f;border-radius:8px;padding:1px 8px;font-size:11px;font-weight:800">✓ ${e[0]}</span>`:''};
   const sty=o=>{const e=est(o);return e?`border-left:5px solid ${e[1]};background:#12342f66`:'border-left:5px solid transparent'};
   const OTURL=d=>'/api/v1/ordentrabajocliente/?activo=1&responsable_id__isnull=false&fecha_inicio__isnull=false&fecha_inicio__gte='+d+'&fecha_inicio__lte='+d+'T23:59';
@@ -25,8 +27,7 @@
 
   /* Tipo del aviso (Pieza recibida, Seguir mañana, Falta pieza...). El tipo 1 (Aceptado) es el normal y no se marca. */
   const tipoTag=o=>{
-    const id=o.tarea&&o.tarea.tipo_id; if(!id||String(id)==='1'||!S.tipos) return '';
-    const t=S.tipos[id]; if(!t) return '';
+    const t=tipoDe(o); if(!t||String(t.id)==='1'||est(o)) return '';
     const pieza=/pieza recibida/i.test(t.tipo);
     return `<div style="margin:3px 0"><span style="display:inline-block;border-radius:8px;padding:2px 9px;font-size:12px;font-weight:800;background:${pieza?GOLD:(t.color_html||NAVY)};color:${pieza?NAVY:'#fff'}">${pieza?'📦 Llegó la pieza':esc(t.tipo)}</span></div>`;
   };
@@ -96,7 +97,7 @@
     S.ots.forEach(o=>{const a=mins(o.fecha_inicio),b=mins(o.fecha_fin); h0=Math.min(h0,Math.floor(a/60)); h1=Math.max(h1,Math.ceil(b/60))});
     h0=Math.max(0,h0); h1=Math.min(24,Math.max(h1,h0+1));
     const H=(h1-h0)*HH, W=LW+TECH.length*CW, y=m=>(m-h0*60)/60*HH;
-    const colr=o=>{const e=est(o); if(e) return o.estado==='V'?'#2a8f6a':'#7d8794'; const t=S.tipos&&o.tarea&&S.tipos[o.tarea.tipo_id]; return (t&&t.color_html)||'#3275b1'};
+    const colr=o=>{const e=est(o); if(e) return o.estado==='V'?'#2a8f6a':'#7d8794'; const t=tipoDe(o); return (t&&t.color_html)||'#3275b1'};
     let g=`<div id="cal" style="overflow:auto;-webkit-overflow-scrolling:touch;height:calc(100vh - 150px);height:calc(100dvh - 150px);background:#0a1c33"><div style="position:relative;width:${W}px;height:${H+HD}px">`;
     /* cabecera con los tecnicos (fija arriba) */
     g+=`<div style="position:sticky;top:0;z-index:4;height:${HD}px;width:${W}px;background:${NAVY};border-bottom:1px solid #2b4a75"><div style="position:sticky;left:0;float:left;width:${LW}px;height:${HD}px;background:${NAVY};z-index:5"></div>`;
@@ -114,7 +115,7 @@
       /* los que se pisan se ponen uno al lado del otro */
       let grp=[],end=-1; const flush=()=>{ const cols=[]; grp.forEach(e=>{let c=0; while(cols[c]!=null&&cols[c]>e.a) c++; cols[c]=e.b; e.c=c}); grp.forEach(e=>e.n=cols.length); grp=[] };
       l.forEach(e=>{ if(grp.length&&e.a>=end){flush();end=-1} grp.push(e); end=Math.max(end,e.b) }); flush();
-      l.forEach(e=>{ const o=e.o, w=(CW-4)/e.n, x=LW+i*CW+2+e.c*w, top=HD+y(e.a), hh=Math.max(22,y(e.b)-y(e.a)-2), cerr=est(o), t=S.tipos&&o.tarea&&S.tipos[o.tarea.tipo_id], pieza=t&&/pieza recibida/i.test(t.tipo);
+      l.forEach(e=>{ const o=e.o, w=(CW-4)/e.n, x=LW+i*CW+2+e.c*w, top=HD+y(e.a), hh=Math.max(22,y(e.b)-y(e.a)-2), cerr=est(o), t=tipoDe(o), pieza=!cerr&&t&&/pieza recibida/i.test(t.tipo);
         g+=`<div ${cerr?'':`data-o="${esc(o.id)}"`} style="position:absolute;left:${x}px;top:${top}px;width:${w-2}px;height:${hh}px;background:${colr(o)};border-radius:6px;padding:3px 4px;overflow:hidden;font-size:10.5px;line-height:1.22;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.45);${cerr?'opacity:.8':'cursor:pointer'}"><div style="font-weight:800;font-size:10px;opacity:.95">${hm(o.fecha_inicio)}${cerr?' ✓':''}${pieza?' 📦':''}</div><div style="font-weight:700;word-break:break-word">${esc(o.cliente&&o.cliente.nombre_comercial||'')}</div><div style="opacity:.92;word-break:break-word">${esc(o.asunto||'')}</div></div>`; });
     });
     /* linea de la hora actual */
